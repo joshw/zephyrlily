@@ -178,7 +178,12 @@ func TestReattachReviewPrompt_RetiredOnceAnswered(t *testing.T) {
 	}
 
 	fake := startPromptLily(t, true)
-	c := client.New(startReviewProxy(t, fake.ln.Addr().String()))
+	// The relay holds the proxy's last-seen mark at 1. Left alone, the TUI pushes
+	// seen for the echoed answer and the review as they land, and on a loaded
+	// machine (CI) those pushes beat the sync that unblocks /state, so the
+	// replay starts after the prompt and never carries it.
+	proxyAddr := startReviewProxy(t, fake.ln.Addr().String())
+	c := client.New(startSeenCapRelay(t, proxyAddr, 1))
 	require.NoError(t, c.Auth("sdn", "password"))
 	require.NoError(t, c.Connect())
 	t.Cleanup(c.Close)
