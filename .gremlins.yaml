@@ -1,0 +1,28 @@
+# Mutation testing with gremlins (https://gremlins.dev).
+#
+#   gremlins unleash ./internal/slcp
+#   gremlins unleash -o coverage/gremlins-slcp.json ./internal/slcp
+#
+# A LIVED mutant is a line the tests run where a change (< to <=, + to -,
+# && to ||, ...) went unnoticed: a missing or too-weak assertion.
+unleash:
+  # Run only the tests that reach the mutated line. Without this every
+  # mutant reruns its package's whole suite, which is over a minute for
+  # internal/tui/ui.
+  test-selection: true
+  # The default timeout is 5x the package's test time. For a package whose
+  # tests take a second, that is shorter than rebuilding a mutant while every
+  # CPU is busy, and most mutants end TIMED OUT instead of being judged.
+  timeout-min: 60s
+  exclude-files:
+    - "testdata/"
+    - "^third_party/"
+    - "^reference/"
+    - "^cmd/"
+    - "bug-repro/"
+    - "^internal/lilytest/"
+    - "^internal/ptytest/"
+mutants:
+  # Swapping && and || catches untested halves of compound conditions.
+  invert-logical:
+    enabled: true
