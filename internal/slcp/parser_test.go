@@ -241,3 +241,76 @@ func TestSplitCommandPrefix(t *testing.T) {
 		})
 	}
 }
+
+// Edge cases of the parameter syntax, each pinned to the exact result.
+func TestParseParams_EdgeCases(t *testing.T) {
+	tests := []struct {
+		name string
+		in   string
+		want map[string]string
+	}{
+		// A length with a 9 in it: every digit counts toward the length.
+		{"length containing 9", "VALUE=9=abc defgh NEXT=1", map[string]string{"VALUE": "abc defgh", "NEXT": "1"}},
+		{"length of 19", "VALUE=19=0123456789 12345678", map[string]string{"VALUE": "0123456789 12345678"}},
+		// Length-prefixed data may run to the very end of the line.
+		{"data ending the line", "NAME=bob BLURB=5=a b c", map[string]string{"NAME": "bob", "BLURB": "a b c"}},
+		{"zero-length data", "BLURB=0= NAME=bob", map[string]string{"BLURB": "", "NAME": "bob"}},
+		// A plain value ending the line, all digits.
+		{"digits ending the line", "TIME=1799999999", map[string]string{"TIME": "1799999999"}},
+		// '=' with no digits before it is part of a plain value, not a length.
+		{"value starting with =", "KEY==foo NEXT=x", map[string]string{"KEY": "=foo", "NEXT": "x"}},
+		{"digits not followed by = are a plain value", "KEY=123abc", map[string]string{"KEY": "123abc"}},
+		{"empty plain value", "RECIPS= NAME=bob", map[string]string{"RECIPS": "", "NAME": "bob"}},
+		// Spacing.
+		{"trailing space", "A=1 ", map[string]string{"A": "1"}},
+		{"extra spaces", "  A=1   B=2  ", map[string]string{"A": "1", "B": "2"}},
+		{"only spaces", "   ", map[string]string{}},
+		{"empty", "", map[string]string{}},
+		{"flag ending the line", "A=1 FLAG", map[string]string{"A": "1", "FLAG": "1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			msg, err := parseParams(tt.in, MsgUser)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, msg.Params)
+			assert.Equal(t, tt.in, msg.Raw)
+			assert.Equal(t, MsgUser, msg.Type)
+		})
+	}
+}
+
+func TestParseParams_TruncationErrorSaysWhatIsMissing(t *testing.T) {
+	_, err := parseParams("BLURB=20=too short", MsgUser)
+	require.EqualError(t, err, `param "BLURB" data truncated (need 20 bytes, have 9)`)
+}
+
+func TestParseNotify_NotifyFlag(t *testing.T) {
+	parse := func(s string) *NotifyEvent {
+		t.Helper()
+		m, err := parseParams(s, MsgNotify)
+		require.NoError(t, err)
+		ev, err := ParseNotify(m)
+		require.NoError(t, err)
+		return ev
+	}
+	assert.False(t, parse("EVENT=connect SOURCE=#1").Notify)
+	assert.True(t, parse("EVENT=connect SOURCE=#1 NOTIFY").Notify)
+	assert.False(t, parse("EVENT=connect SOURCE=#1").Stamp)
+	assert.False(t, parse("EVENT=connect SOURCE=#1").Empty)
+	assert.True(t, parse("EVENT=public SOURCE=#1 EMPTY").Empty)
+	for _, e := range []string{"public", "private", "emote"} {
+		assert.True(t, parse("EVENT="+e+" SOURCE=#1").Notify, e)
+	}
+	// An empty list is no list, not one empty entry.
+	ev := parse("EVENT=permit SOURCE=#1 RECIPS= TARGETS=")
+	assert.Nil(t, ev.Recips)
+	assert.Nil(t, ev.Targets)
+}
+
+func TestParseGroup_EmptyMembers(t *testing.T) {
+	m, err := parseParams("NAME=friends MEMBERS=", MsgGroup)
+	require.NoError(t, err)
+	g, err := ParseGroup(m)
+	require.NoError(t, err)
+	assert.Nil(t, g.Members)
+}
