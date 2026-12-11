@@ -1422,6 +1422,18 @@ func (s *Server) handleFetch(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, FetchResponse{Lines: content})
 }
 
+// contentReplyTimeoutOverride, when positive, replaces the ten seconds /fetch
+// and /store wait for the Lily server to answer, so tests need not wait that
+// long. Atomic because sessions from earlier tests may still be reading it.
+var contentReplyTimeoutOverride atomic.Int64
+
+func contentReplyTimeout() time.Duration {
+	if d := contentReplyTimeoutOverride.Load(); d > 0 {
+		return time.Duration(d)
+	}
+	return 10 * time.Second
+}
+
 var (
 	errFetchInProgress = errors.New("fetch already in progress")
 	errFetchTimeout    = errors.New("fetch timeout")
@@ -1473,7 +1485,7 @@ func (sess *Session) fetchLines(cmd string) ([]string, error) {
 			}
 		}
 		return content, nil
-	case <-time.After(10 * time.Second):
+	case <-time.After(contentReplyTimeout()):
 		sess.fetchMu.Lock()
 		sess.fetchResultCh = nil
 		sess.fetchMu.Unlock()
@@ -1560,7 +1572,7 @@ func (s *Server) handleStore(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		w.WriteHeader(http.StatusNoContent)
-	case <-time.After(10 * time.Second):
+	case <-time.After(contentReplyTimeout()):
 		sess.storeMu.Lock()
 		sess.storeResultCh = nil
 		sess.storeMu.Unlock()
