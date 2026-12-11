@@ -253,7 +253,8 @@ func (s *State) LookupName(name string) *Entity {
 	return s.byName[strings.ToLower(name)]
 }
 
-// AllEntities returns a snapshot of all entities.
+// AllEntities returns a snapshot of all entities: users, discussions and
+// groups. Groups have no handle, so they live only in the name index.
 func (s *State) AllEntities() []*Entity {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -261,6 +262,13 @@ func (s *State) AllEntities() []*Entity {
 	for _, e := range s.byHandle {
 		cp := *e
 		out = append(out, &cp)
+	}
+	for _, e := range s.byName {
+		if e.Kind == KindGroup {
+			cp := *e
+			cp.Members = append([]string(nil), e.Members...)
+			out = append(out, &cp)
+		}
 	}
 	return out
 }

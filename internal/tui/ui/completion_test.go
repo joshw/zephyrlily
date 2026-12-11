@@ -33,6 +33,7 @@ func completionClient(t *testing.T) *client.Client {
 	world.Setup = append(world.Setup,
 		"%USER HANDLE=#9 NAME=8=Al Smith STATE=here",
 		"%DISC HANDLE=#10 NAME=caffeine TITLE=4=Buzz CREATION=1700000003",
+		"%GROUP NAME=friends MEMBERS=#1,#2",
 	)
 	world.WhereResponse = "You are a member of cafe, lobby, caffeine."
 	fake := lilytest.Start(t, world)
@@ -57,6 +58,7 @@ func TestTabComplete(t *testing.T) {
 		// Names: a unique match replaces the token.
 		{"a user", "ali|", nil, "alice|"},
 		{"a discussion gets a leading -", "lob|", nil, "-lobby|"},
+		{"a group completes by name", "fri|", nil, "friends|"},
 		{"a leading - is ignored when matching", "-lob|", nil, "-lobby|"},
 		{"case-insensitive", "ALI|", nil, "alice|"},
 		{"only the token after the last comma", "bob,car|", nil, "bob,carol|"},
@@ -82,6 +84,7 @@ func TestTabComplete(t *testing.T) {
 		// A name argument to one of the slash commands that takes one.
 		{"/who", "/who ali|", nil, "/who alice|"},
 		{"/join a discussion", "/join lob|", nil, "/join -lobby|"},
+		{"/who a group", "/who fri|", nil, "/who friends|"},
 		{"command name is case-insensitive", "/WHO ali|", nil, "/WHO alice|"},
 		{"extra spaces before the name", "/who   ali|", nil, "/who alice|"},
 		{"a command that takes no name", "/review ali|", nil, "/review ali|"},
@@ -291,6 +294,7 @@ func TestExpandKeys(t *testing.T) {
 		// Expanding the destination list.
 		{"a unique name expands", "ali|", ";", nil, "alice;|"},
 		{"each name in a list expands", "ali,lob|", ":", nil, "alice,-lobby:|"},
+		{"a group expands", "fri|", ";", nil, "friends;|"},
 		{"names around spaces in a list", "ali, car|", ",", nil, "alice,carol,|"},
 		{"an ambiguous name is left as typed", "ca|", ";", nil, "ca;|"},
 		{"an unknown name is left as typed", "zzz|", ";", nil, "zzz;|"},

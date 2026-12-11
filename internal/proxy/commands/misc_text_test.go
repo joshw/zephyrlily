@@ -19,6 +19,7 @@ func debugState() *lily.State {
 	s.ApplyDisc(&slcp.DiscRecord{Handle: "#6", Name: "tea"})
 	s.ApplyDisc(&slcp.DiscRecord{Handle: "#5", Name: "cafe"})
 	s.JoinDisc("#5")
+	s.ApplyGroup(&slcp.GroupRecord{Name: "friends", Members: []string{"#1", "#3"}})
 	return s
 }
 
@@ -37,8 +38,8 @@ func TestDebugOutputText(t *testing.T) {
 		"  bob                   #3            here",
 		"  carol                 #2            away  [lunch]",
 		"",
-		"Groups (0):",
-		"  (none)",
+		"Groups (1):",
+		"  friends               2 members",
 		"",
 	}, out)
 

@@ -135,7 +135,8 @@ func TestExpand(t *testing.T) {
 	world := lilytest.DefaultWorld()
 	// A user whose name is a prefix of a discussion's ("sandbox"), and that
 	// discussion is one "me" is not a member of.
-	world.Setup = append(world.Setup, "%USER HANDLE=#8 NAME=sand STATE=here")
+	world.Setup = append(world.Setup, "%USER HANDLE=#8 NAME=sand STATE=here",
+		"%GROUP NAME=friends MEMBERS=#1,#2")
 	_, addr, token := startContentTest(t, world)
 
 	expand := func(q string, validDestOnly bool) []EntityJSON {
@@ -175,6 +176,7 @@ func TestExpand(t *testing.T) {
 		{"valid_dest_only keeps discussions I'm in", "ca", true, []string{"carol", "cafe"}},
 		{"valid_dest_only applies to exact matches", "sandbox", true, []string{}},
 		{"exact match on a discussion I'm not in", "sandbox", false, []string{"sandbox"}},
+		{"groups match too", "FRI", true, []string{"friends"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -189,6 +191,11 @@ func TestExpand(t *testing.T) {
 		require.Equal(t, "disc", got[0].Kind)
 		require.Equal(t, "The Cafe", got[0].Title)
 		require.EqualValues(t, 1700000000, got[0].Creation)
+
+		got = expand("friends", false)
+		require.Len(t, got, 1)
+		require.Equal(t, "group", got[0].Kind)
+		require.Equal(t, []string{"#1", "#2"}, got[0].Members)
 
 		got = expand("bob", false)
 		require.Len(t, got, 1)
@@ -356,4 +363,22 @@ func TestStoreTimeoutAndConflict(t *testing.T) {
 	fake.Push("%export_file OKAY")
 	fake.WaitCommand(t, "x")
 	require.Equal(t, http.StatusNoContent, await(t, again).status)
+}
+
+// /state keeps groups out: clients key its entity list by handle, and a group
+// has none.
+func TestStateLeavesOutGroups(t *testing.T) {
+	world := lilytest.DefaultWorld()
+	world.Setup = append(world.Setup, "%GROUP NAME=friends MEMBERS=#1,#2")
+	_, addr, token := startContentTest(t, world)
+
+	r := call(t, http.MethodGet, "http://"+addr+"/state", token, nil)
+	require.Equal(t, http.StatusOK, r.status, r.body)
+	var st StateResponse
+	require.NoError(t, json.Unmarshal([]byte(r.body), &st))
+	require.NotEmpty(t, st.Entities)
+	for _, e := range st.Entities {
+		require.NotEqual(t, "group", e.Kind, "%+v", e)
+		require.NotEmpty(t, e.Handle, "%+v", e)
+	}
 }

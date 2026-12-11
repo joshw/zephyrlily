@@ -594,6 +594,10 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		PromptID:     promptID,
 	}
 	for _, e := range entities {
+		// Clients key this list by handle, which groups don't have.
+		if e.Kind == lily.KindGroup {
+			continue
+		}
 		j := entityToJSON(e)
 		if e.Kind == lily.KindDisc {
 			j.Member = st.IsDiscMember(e.Handle)
