@@ -259,3 +259,28 @@ func TestLegacyComposeFailureIsExplained(t *testing.T) {
 		t.Errorf("explained a legacy failure for the plugin:\n%s", n)
 	}
 }
+
+// With no Dir, the deployment goes in ./zlily-deploy (here, the scratch
+// directory TestMain runs the tests from).
+func TestDefaultDirectory(t *testing.T) {
+	t.Cleanup(func() { _ = os.RemoveAll("zlily-deploy") })
+	var out strings.Builder
+	err := Run(Options{
+		Domain:     "lily.example.org",
+		Email:      "you@example.org",
+		LilyAddr:   "rpi.lily.org:7777",
+		BinaryPath: stubBinary(t),
+		Out:        &out,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, f := range []string{"Dockerfile", "docker-compose.yml", "README.md", "zlily", "letsencrypt/acme.json"} {
+		if _, err := os.Stat(filepath.Join("zlily-deploy", f)); err != nil {
+			t.Errorf("missing zlily-deploy/%s: %v", f, err)
+		}
+	}
+	if !strings.Contains(out.String(), "cd zlily-deploy && docker compose up -d --build") {
+		t.Errorf("next-step hint names the wrong directory:\n%s", out.String())
+	}
+}
