@@ -346,7 +346,13 @@ func TestAutoReconnect_UnreachableProxyKeepsRetrying(t *testing.T) {
 // model dropped a healthy connection and reconnected on top of it, which is
 // how a single real drop turned into a string of them.
 func TestAutoReconnect_ClosedSocketFromAReplacedClientIsIgnored(t *testing.T) {
+	// A client made before the model's stands in for the one the reconnect
+	// replaced. Its generation is a real one, so it is never 0 (which means
+	// "no generation" and is taken as the current client), whichever tests
+	// ran before this one.
+	replaced := client.New("")
 	m := newDedupModel(t)
+	require.NotEqual(t, replaced.Gen(), m.client.Gen())
 	m = authOK(t, m, "token-A")
 	m = dropSocket(t, m)
 	m = authOK(t, m, "token-A")
@@ -354,7 +360,7 @@ func TestAutoReconnect_ClosedSocketFromAReplacedClientIsIgnored(t *testing.T) {
 
 	// The client the reconnect replaced finally closes its channel.
 	upd, cmd := m.Update(serverEventMsg{
-		gen:         m.client.Gen() - 1,
+		gen:         replaced.Gen(),
 		closeReason: "context canceled",
 	})
 	m = upd.(Model)
