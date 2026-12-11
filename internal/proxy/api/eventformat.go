@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/joshw/zephyrlily/internal/slcp"
@@ -275,8 +276,11 @@ func formatEventText(ev *slcp.NotifyEvent, entities map[string]EntityJSON, whoam
 			return b(src + " has given you " + ev.SubEvt + " privileges to discussion " + disc)
 		case meInTargets:
 			return b(src + " has permitted you to discussion " + disc)
-		case hasT && ev.SubEvt == "owner":
+		case hasT && ev.SubEvt == "owner" && slices.Contains(ev.Targets, ev.Source):
+			// Accepting an offer names the new owner as both source and target.
 			return b(src + " has taken ownership of discussion " + disc)
+		case hasT && ev.SubEvt == "owner":
+			return b(src + " has offered " + tgt + " ownership of discussion " + disc)
 		case hasT && ev.SubEvt != "":
 			return b(src + " has given " + tgt + " " + ev.SubEvt + " privileges to discussion " + disc)
 		case hasT:
