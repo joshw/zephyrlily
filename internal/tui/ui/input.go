@@ -1215,31 +1215,24 @@ func (m Model) transposeChars() Model {
 	return m
 }
 
+// transposeWords swaps the word at or after the cursor with the word before
+// it, leaving the cursor after both, as readline's M-t does. At the end of the
+// line that is the last two words. With no word before, nothing changes.
 func (m Model) transposeWords() Model {
-	pos := m.inputCursor
+	s := m.inputValue
 
-	// Find word boundaries around cursor
-	word1End := wordStartBefore(m.inputValue, pos)
-	if word1End == 0 {
+	// Forward to the end of a word, then back to its start: the second word.
+	// At the end of the line this finds the last word.
+	w2Start := wordStartBefore(s, wordEndAfter(s, m.inputCursor))
+	w2End := wordEndAfter(s, w2Start)
+	w1Start := wordStartBefore(s, w2Start)
+	if w1Start == w2Start {
 		return m
 	}
-	word1Start := wordStartBefore(m.inputValue, word1End)
-	word2Start := pos
-	for word2Start < len(m.inputValue) && !isWordChar(m.inputValue[word2Start]) {
-		word2Start++
-	}
-	word2End := wordEndAfter(m.inputValue, word2Start)
+	w1End := wordEndAfter(s, w1Start)
 
-	if word2Start >= word2End || word1Start >= word1End {
-		return m
-	}
-
-	word1 := m.inputValue[word1Start:word1End]
-	word2 := m.inputValue[word2Start:word2End]
-	between := m.inputValue[word1End:word2Start]
-
-	m.inputValue = m.inputValue[:word1Start] + word2 + between + word1 + m.inputValue[word2End:]
-	m.inputCursor = word1Start + len(word2) + len(between) + len(word1)
+	m.inputValue = s[:w1Start] + s[w2Start:w2End] + s[w1End:w2Start] + s[w1Start:w1End] + s[w2End:]
+	m.inputCursor = w2End
 	return m
 }
 
