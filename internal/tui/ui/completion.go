@@ -146,7 +146,7 @@ func (m Model) renderCompletionPopup() string {
 }
 
 // handleCompletionKey handles key events when the completion popup is active.
-func (m Model) handleCompletionKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) handleCompletionKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch msg.String() {
 	case "enter", "ctrl+m", "ctrl+j", "tab":
 		// Accept selection
@@ -169,13 +169,10 @@ func (m Model) handleCompletionKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	default:
-		// Any other key dismisses popup and is processed normally
+		// Any other key dismisses the popup and is then handled as usual, so
+		// typing on past the popup doesn't lose the keystroke. With the popup
+		// closed, handleNormalKey won't route the key back here.
 		m = m.hideCompletionPopup()
-		// Don't return - fall through to normal processing
+		return m.handleNormalKey(msg)
 	}
-
-	// For non-handled keys, we need to continue to normal key handling
-	// But we can't call handleNormalKey from here (infinite loop)
-	// So we return and let Update re-dispatch
-	return m, nil
 }
