@@ -13,3 +13,6 @@ install.sh
 # verify.sh takes a path to one; it is not vendored here.
 display-bug-repro/upstream/mosh-1.4.0/
 display-bug-repro/upstream/mosh-*.tar.gz
+
+# Coverage and mutation-testing output (scripts/coverage.sh, gremlins).
+coverage/

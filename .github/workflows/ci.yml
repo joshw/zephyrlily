@@ -38,8 +38,23 @@ jobs:
       # The browser client tests (internal/integration/browser_*_test.go) drive
       # the wasm build under Node; they skip themselves if it is absent. The
       # runner has Node from the setup step above, so they run here.
+      # -coverpkg credits each package with the lines any test runs,
+      # including internal/integration. The total is reported, not enforced.
       - name: Test
-        run: go test -count=1 ./...
+        run: |
+          go test -count=1 -coverpkg=./internal/...,./cmd/... \
+            -coverprofile=coverage.out ./...
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          [ -f coverage.out ] || exit 0
+          {
+            echo '### Coverage'
+            echo '```'
+            go tool cover -func=coverage.out | tail -1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # The Python client library lives in this repo precisely so that a change to
   # internal/proxy/api and the client that consumes it are tested on the same
