@@ -103,7 +103,7 @@ func TestLongURLFullView(t *testing.T) {
 				t.Errorf("%s w=%d: View has %d lines, want %d", name, width, len(vlines), height)
 			}
 			checkLines(t, name+" formatEvent",
-				strings.Split(formatEvent(emoteEvent("#3", "carol", "#5", "cafe", value), width, "someone"), "\n"), width)
+				strings.Split(formatEvent(emoteEvent("#3", "carol", "#5", "cafe", value), width), "\n"), width)
 			checkLines(t, name+" view", vlines, width)
 		}
 	}

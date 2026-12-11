@@ -188,12 +188,12 @@ func TestFormatEvent_StampInsertsTimestampIntoBanner(t *testing.T) {
 		"stamp": true,
 		"time":  float64(epoch),
 	}
-	got := stripStyle(formatEvent(d, 80, "me"))
+	got := stripStyle(formatEvent(d, 80))
 	assert.Equal(t, "*** "+wantTS+"Alice has entered lily ***", got)
 
 	// Without STAMP the banner is left untouched.
 	d["stamp"] = false
-	got = stripStyle(formatEvent(d, 80, "me"))
+	got = stripStyle(formatEvent(d, 80))
 	assert.Equal(t, "*** Alice has entered lily ***", got)
 }
 
@@ -205,7 +205,7 @@ func TestFormatEvent_StampLeavesQuietSelfNoticeAlone(t *testing.T) {
 		"stamp": true,
 		"time":  float64(1700000000),
 	}
-	got := stripStyle(formatEvent(d, 80, "me"))
+	got := stripStyle(formatEvent(d, 80))
 	assert.Equal(t, "(you are now named Alicia)", got)
 }
 
@@ -225,7 +225,7 @@ func TestFormatEvent_EmoteSeparator(t *testing.T) {
 				"#2": map[string]interface{}{"name": "beener"},
 			},
 		}
-		return stripStyle(formatEvent(d, 80, "me"))
+		return stripStyle(formatEvent(d, 80))
 	}
 
 	assert.Equal(t, "> (to beener) Kiwi waves", emote(" waves"))
