@@ -874,7 +874,7 @@ func (m Model) Init() tea.Cmd {
 	if m.authMode {
 		// Ask the stores who logs in here while the dialog is being drawn, so
 		// the answer is usually already on screen by the time it is read.
-		return tea.Batch(loadCredsCmd(m.client), askBackground, loadTipsCmd())
+		return tea.Batch(loadCredsCmd(m.client), askBackground, loadTipsCmd(), clockTickCmd())
 	}
 	return tea.Batch(
 		listenCmd(m.client),
@@ -882,7 +882,19 @@ func (m Model) Init() tea.Cmd {
 		fetchInitialStateCmd(m.client),
 		askBackground,
 		loadTipsCmd(),
+		clockTickCmd(),
 	)
+}
+
+// clockTickMsg arrives as each wall-clock minute begins.
+type clockTickMsg struct{}
+
+// clockTickCmd waits for the next minute boundary. The status bar reads the
+// time whenever it is drawn, but drawing only happens in response to a message,
+// so without this the clock of an idle session stands still. Init starts the
+// chain and each tick re-arms it; starting it anywhere else would run two.
+func clockTickCmd() tea.Cmd {
+	return tea.Every(time.Minute, func(time.Time) tea.Msg { return clockTickMsg{} })
 }
 
 // Update handles a message and, if the input area shrank this cycle with
@@ -914,6 +926,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
+	case clockTickMsg:
+		// Nothing to change: handling any message redraws the status bar.
+		return m, clockTickCmd()
+
 	case tea.ResumeMsg:
 		// Returning from suspend (C-z / fg). Bubbletea restores the terminal and
 		// re-hides the cursor automatically; force a full clear so any artifacts
