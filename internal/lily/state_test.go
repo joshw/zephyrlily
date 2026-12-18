@@ -19,13 +19,14 @@ func TestApplyUser_UpsertAndIndexes(t *testing.T) {
 	assert.Equal(t, "hi", e.Blurb)
 
 	// Lookup by handle and by case-insensitive name reach the same entity.
-	assert.Same(t, e, s.LookupHandle("#1"))
-	assert.Same(t, e, s.LookupName("alice"))
-	assert.Same(t, e, s.LookupName("ALICE"))
+	assert.Equal(t, e, s.LookupHandle("#1"))
+	assert.Equal(t, e, s.LookupName("alice"))
+	assert.Equal(t, e, s.LookupName("ALICE"))
 
 	// Re-applying updates in place rather than creating a duplicate.
 	s.ApplyUser(&slcp.UserRecord{Handle: "#1", Name: "Alice", Blurb: "back", State: "away"})
-	assert.Same(t, e, s.Get("#1"))
+	assert.Len(t, s.AllEntities(), 1)
+	assert.Equal(t, "hi", e.Blurb, "a lookup is a copy, untouched by later updates")
 	assert.Equal(t, "back", s.Get("#1").Blurb)
 	assert.Equal(t, "away", s.Get("#1").State)
 }
@@ -91,16 +92,34 @@ func TestApplyNotify_DiscEvents(t *testing.T) {
 	s := NewState()
 	s.ApplyDisc(&slcp.DiscRecord{Handle: "#5", Name: "cafe", Title: "Old"})
 
-	s.ApplyNotify(&slcp.NotifyEvent{Event: "retitle", Source: "#5", Value: "New"})
-	assert.Equal(t, "New", s.Get("#5").Title)
-
-	// destroy: Source is the user who destroyed it, the disc is in Recips.
-	// The destroyer's own mapping must survive.
 	s.ApplyUser(&slcp.UserRecord{Handle: "#142", Name: "Garance"})
+
+	// retitle and drename: Source is the user who did it, the disc is in Recips.
+	s.ApplyNotify(&slcp.NotifyEvent{Event: "retitle", Source: "#142", Recips: []string{"#5"}, Value: "New"})
+	assert.Equal(t, "New", s.Get("#5").Title)
+	assert.Empty(t, s.Get("#142").Title)
+
+	s.ApplyNotify(&slcp.NotifyEvent{Event: "drename", Source: "#142", Recips: []string{"#5"}, Value: "Bistro"})
+	assert.Equal(t, "Bistro", s.Get("#5").Name)
+	assert.Equal(t, "#5", s.LookupName("bistro").Handle)
+	assert.Nil(t, s.LookupName("cafe"))
+	assert.Equal(t, "Garance", s.Get("#142").Name)
+
+	// No recipient, an unknown one, or a user: nothing to apply it to.
+	for _, event := range []string{"retitle", "drename"} {
+		for _, recips := range [][]string{nil, {"#404"}, {"#142"}} {
+			s.ApplyNotify(&slcp.NotifyEvent{Event: event, Source: "#142", Recips: recips, Value: "oops"})
+		}
+	}
+	assert.Equal(t, "Garance", s.Get("#142").Name)
+	assert.Empty(t, s.Get("#142").Title)
+	assert.Nil(t, s.LookupName("oops"))
+
+	// destroy: likewise. The destroyer's own mapping must survive.
 	s.JoinDisc("#5")
 	s.ApplyNotify(&slcp.NotifyEvent{Event: "destroy", Source: "#142", Recips: []string{"#5"}})
 	assert.Nil(t, s.Get("#5"))
-	assert.Nil(t, s.LookupName("cafe"))
+	assert.Nil(t, s.LookupName("bistro"))
 	assert.False(t, s.IsDiscMember("#5"))
 	// The destroyer is untouched — handle→name mapping intact.
 	assert.Equal(t, "Garance", s.Get("#142").Name)

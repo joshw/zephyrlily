@@ -33,6 +33,12 @@ type Message struct {
 	// Fields populated for specific message types:
 	CmdID int    // MsgCmdBegin / MsgCmdEnd
 	Text  string // MsgRaw, MsgPrompt, MsgCmdBegin label
+
+	// PriorNames maps the handles a MsgNotify refers to onto their names as they
+	// stood just before the event was applied to the entity state. A rename or
+	// destroy overwrites the very name its announcement needs, so the text has to
+	// be worded from this rather than from the live state.
+	PriorNames map[string]string
 }
 
 // UserRecord holds state for a connected user.

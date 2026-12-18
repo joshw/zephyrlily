@@ -711,6 +711,7 @@ func (c *Conn) applyMsg(msg *slcp.Message) error {
 		if err != nil {
 			return err
 		}
+		msg.PriorNames = c.state.eventNames(ev)
 		c.state.ApplyNotify(ev)
 	}
 	return nil

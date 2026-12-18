@@ -60,11 +60,23 @@ func NewState() *State {
 	}
 }
 
-// Get retrieves an entity by handle. Returns nil if not found.
+// clone returns an independent copy of e, or nil if e is nil. Lookups hand out
+// copies because the connection's read loop keeps updating the originals while
+// other goroutines are still reading what they looked up.
+func (e *Entity) clone() *Entity {
+	if e == nil {
+		return nil
+	}
+	cp := *e
+	cp.Members = append([]string(nil), e.Members...)
+	return &cp
+}
+
+// Get retrieves a copy of an entity by handle. Returns nil if not found.
 func (s *State) Get(handle string) *Entity {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.byHandle[handle]
+	return s.byHandle[handle].clone()
 }
 
 // ApplyUser upserts a user entity from a parsed UserRecord.
@@ -162,6 +174,34 @@ func (s *State) ApplyGroup(g *slcp.GroupRecord) {
 	e.Members = g.Members
 }
 
+// eventNames returns the current names of every known entity ev refers to,
+// keyed by handle.
+func (s *State) eventNames(ev *slcp.NotifyEvent) map[string]string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	names := make(map[string]string)
+	for _, handles := range [][]string{{ev.Source}, ev.Recips, ev.Targets} {
+		for _, h := range handles {
+			if e := s.byHandle[h]; e != nil {
+				names[h] = e.Name
+			}
+		}
+	}
+	return names
+}
+
+// recipDisc returns the discussion a drename or retitle acts on: its first
+// recipient, or nil if that is not a known discussion. Caller must hold s.mu.
+func (s *State) recipDisc(ev *slcp.NotifyEvent) *Entity {
+	if len(ev.Recips) == 0 {
+		return nil
+	}
+	if e := s.byHandle[ev.Recips[0]]; e != nil && e.Kind == KindDisc {
+		return e
+	}
+	return nil
+}
+
 // ApplyNotify updates state in response to a real-time event.
 func (s *State) ApplyNotify(ev *slcp.NotifyEvent) {
 	s.mu.Lock()
@@ -202,8 +242,16 @@ func (s *State) ApplyNotify(ev *slcp.NotifyEvent) {
 				delete(s.discMembership, e.Handle)
 			}
 		}
+	case "drename":
+		// As with destroy, ev.Source is the user who did it and the discussion
+		// is in ev.Recips.
+		if e := s.recipDisc(ev); e != nil {
+			delete(s.byName, strings.ToLower(e.Name))
+			e.Name = ev.Value
+			s.byName[strings.ToLower(ev.Value)] = e
+		}
 	case "retitle":
-		if e := s.byHandle[ev.Source]; e != nil {
+		if e := s.recipDisc(ev); e != nil {
 			e.Title = ev.Value
 		}
 	case "join":
@@ -239,18 +287,18 @@ func (s *State) SetData(name, value string) {
 	}
 }
 
-// LookupHandle returns the entity with the given handle, or nil.
+// LookupHandle returns a copy of the entity with the given handle, or nil.
 func (s *State) LookupHandle(handle string) *Entity {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.byHandle[handle]
+	return s.byHandle[handle].clone()
 }
 
-// LookupName returns the entity with the given name (case-insensitive), or nil.
+// LookupName returns a copy of the entity with the given name (case-insensitive), or nil.
 func (s *State) LookupName(name string) *Entity {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.byName[strings.ToLower(name)]
+	return s.byName[strings.ToLower(name)].clone()
 }
 
 // AllEntities returns a snapshot of all entities: users, discussions and
@@ -260,14 +308,11 @@ func (s *State) AllEntities() []*Entity {
 	defer s.mu.RUnlock()
 	out := make([]*Entity, 0, len(s.byHandle))
 	for _, e := range s.byHandle {
-		cp := *e
-		out = append(out, &cp)
+		out = append(out, e.clone())
 	}
 	for _, e := range s.byName {
 		if e.Kind == KindGroup {
-			cp := *e
-			cp.Members = append([]string(nil), e.Members...)
-			out = append(out, &cp)
+			out = append(out, e.clone())
 		}
 	}
 	return out

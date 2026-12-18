@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"strconv"
@@ -1283,7 +1284,7 @@ func msgToWS(msg *slcp.Message, sess *Session) *WSServerMsg {
 				Notify:   ev.Notify,
 				Stamp:    ev.Stamp,
 				Entities: entities,
-				Text:     formatEventText(ev, entities, st.Whoami),
+				Text:     formatEventText(ev, withNames(entities, msg.PriorNames), st.Whoami),
 			},
 		}
 	case slcp.MsgRaw:
@@ -1293,6 +1294,18 @@ func msgToWS(msg *slcp.Message, sess *Session) *WSServerMsg {
 	default:
 		return nil
 	}
+}
+
+// withNames returns a copy of entities with the given names substituted. A
+// handle no longer in entities (a destroyed discussion) gets a name-only entry.
+func withNames(entities map[string]EntityJSON, names map[string]string) map[string]EntityJSON {
+	out := maps.Clone(entities)
+	for handle, name := range names {
+		e := out[handle]
+		e.Handle, e.Name = handle, name
+		out[handle] = e
+	}
+	return out
 }
 
 // entityToJSON converts a lily.Entity to its wire representation.
